@@ -1,0 +1,131 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+ 
+local localPlayer = Players.LocalPlayer
+local UI_SIZE = UDim2.new(0,130,0,40)
+local toggled = false
+local dragging = false
+local dragOffset = Vector2.new(0,0)
+local removedClones = {}
+ 
+local function removeClone(model)
+    if not model or not model.Parent then return end
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr.Character == model then
+            return
+        end
+    end
+    removedClones[model] = model.Parent
+    model.Parent = nil
+end
+ 
+local function restoreClones()
+    for clone, originalParent in pairs(removedClones) do
+        if clone and originalParent and not clone.Parent then
+            clone.Parent = originalParent
+        end
+    end
+    removedClones = {}
+end
+ 
+local function removeAllClones()
+    for _, obj in ipairs(Workspace:GetChildren()) do
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") then
+            local isPlayer = false
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if plr.Character == obj then
+                    isPlayer = true
+                    break
+                end
+            end
+            if not isPlayer then
+                removeClone(obj)
+            end
+        end
+    end
+end
+ 
+Workspace.ChildAdded:Connect(function(child)
+    if toggled and child:IsA("Model") and child:FindFirstChild("Humanoid") then
+        local isPlayer = false
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr.Character == child then
+                isPlayer = true
+                break
+            end
+        end
+        if not isPlayer then
+            task.wait(0.1)
+            removeClone(child)
+        end
+    end
+end)
+ 
+local function toggleClones(state)
+    toggled = state
+    if state then
+        removeAllClones()
+    else
+        restoreClones()
+    end
+end
+ 
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CloneRemoverUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = CoreGui
+ 
+local frame = Instance.new("Frame")
+frame.Size = UI_SIZE
+frame.Position = UDim2.new(0.5, -65, 0, 20)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+frame.BackgroundTransparency = 0.25
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = screenGui
+ 
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -8, 1, -8)
+toggleBtn.Position = UDim2.new(0, 4, 0, 4)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.SourceSansBold
+toggleBtn.TextSize = 18
+toggleBtn.Text = "Clones: OFF"
+toggleBtn.Parent = frame
+ 
+toggleBtn.MouseButton1Click:Connect(function()
+    if not toggled then
+        toggleBtn.Text = "Clones: ON"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 0)
+        toggleClones(true)
+    else
+        toggleBtn.Text = "Clones: OFF"
+        toggleBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+        toggleClones(false)
+    end
+end)
+ 
+toggleBtn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or
+       input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragOffset = input.Position - frame.AbsolutePosition
+    end
+end)
+ 
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or 
+                     input.UserInputType == Enum.UserInputType.Touch) then
+        frame.Position = UDim2.new(0, input.Position.X - dragOffset.X, 0, input.Position.Y - dragOffset.Y)
+    end
+end)
+ 
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+       input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+    end
+end)
